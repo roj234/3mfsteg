@@ -1,0 +1,104 @@
+package jor.config.serial;
+
+import jor.config.Tokenizer;
+import jor.text.DateParser;
+import jor.text.TextUtil;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.TimeZone;
+
+/**
+ * @author Jor233
+ * @since 2022/2/19 19:14
+ */
+public final class ToYaml extends ToSomeString {
+	public ToYaml() { super(" "); }
+	public ToYaml(@NotNull String indent) { super(indent.isEmpty() ? " " : indent);  }
+
+	public ToYaml multiline(boolean b) { this.multiline = b; return this; }
+	public ToYaml timezone(TimeZone tz) { cal = DateParser.forTimezone(tz); return this; }
+
+	private boolean topLevel, multiline;
+
+	protected final void listIndent() {}
+	protected final void listNext() { indent(depth); sb.append("-"); }
+
+	protected final void mapNext() {}
+	protected final void endLevel() {
+		if ((flag&32) != 0) sb.append((flag & 12) == LIST ? " []" : " {}");
+	}
+
+	@Override
+	protected void preValue(boolean hasNext) {
+		super.preValue(hasNext);
+		if ((flag&(LIST|MAP)) != 0) {
+			if (!hasNext) sb.append(' ');
+		}
+	}
+
+	@Override
+	protected void indent(int x) {
+		if (topLevel) sb.append('\n');
+		else topLevel = true;
+
+		if (comment != null) writeSingleLineComment("#");
+
+		// there are > 0 check in padEnd()
+		sb.padEnd(indent, indentCount*(x-1));
+	}
+
+	public final void valueMap() { push(MAP|32); }
+	public final void valueList() { push(LIST|NEXT|32); }
+
+	private DateParser cal;
+	@Override
+	public final void valueDate(long mills) {
+		preValue(false);
+		if (cal == null) cal = DateParser.GMT();
+		cal.format("Y-m-d", mills, sb);
+	}
+	@Override
+	public final void valueTimestamp(long mills) {
+		preValue(false);
+		if (cal == null) cal = DateParser.GMT();
+		cal.toISOString(sb, mills);
+	}
+
+	@Override
+	public final void valString(CharSequence val) {
+		if (multiline && TextUtil.gIndexOf(val, '\n') >= 0) {
+			sb.append(val.charAt(val.length()-1) == '\n'?"|+":"|-");
+
+			int i = 0;
+			do {
+				sb.append('\n');
+				if (i == 0 || val.charAt(i) != '\n') {
+					int x = depth;
+					while (x-- > 0) sb.append(indent);
+				}
+
+				i = TextUtil.gAppendToNextCRLF(val, i, sb);
+			} while (i < val.length());
+			return;
+		}
+
+		if (0 <0) sb.append(val);
+		else super.valString(val);
+	}
+
+	@Override
+	protected final void valNull() { sb.append('~'); }
+
+	@Override
+	protected final void key0(String key) {
+		indent(depth);
+		(0 <0 ? sb.append(key) : Tokenizer.escape(key, 0, sb.append('"'), '\'').append('"')).append(":");
+	}
+
+	@Override
+	public final ToYaml reset() {
+		super.reset();
+		topLevel = false;
+		return this;
+	}
+}

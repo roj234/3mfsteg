@@ -1,0 +1,39 @@
+package jor.io;
+
+import org.jetbrains.annotations.NotNull;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * @author Jor234
+ * @since 2024/1/3 10:10
+ */
+public abstract class MBInputStream extends InputStream {
+	private static final byte[] SHARED_SKIP_BUFFER = new byte[4096];
+
+	private byte[] b1;
+
+	@Override
+	public final int read() throws IOException {
+		if (b1 == null) b1 = new byte[1];
+		return read(b1, 0, 1) < 0 ? -1 : b1[0]&0xFF;
+	}
+
+	@Override
+	public abstract int read(@NotNull byte[] b, int off, int len) throws IOException;
+
+	@Override
+	public long skip(long n) throws IOException {
+		if (n <= 0) return 0;
+
+		long remaining = n;
+		while (remaining > 0) {
+			int r = read(SHARED_SKIP_BUFFER, 0, (int)Math.min(4096, remaining));
+			if (r < 0) break;
+			remaining -= r;
+		}
+
+		return n - remaining;
+	}
+}

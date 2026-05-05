@@ -1,0 +1,79 @@
+
+# version: Roj234-CI Embedded 2.0
+日志级别: INFO
+
+# 优点:
+# 1. 自动刷新映射和AT
+# 2. 提高增量编译速度
+# 缺点:
+# 1. 对代码中的文件(夹)重命名有几率导致不能增量编译
+#  (全量编译后恢复)
+文件修改监控: true
+
+# 检测到文件修改后自动增量编译
+# 要求: 文件修改监控
+# 你可以每个项目分别开关
+# 文件修改后，连续N毫秒不再有文件修改，才开始编译
+自动编译防抖: 250
+
+# 有关增量编译的提示
+# 当你删除了方法或者更改了方法的参数, 需要你主动全量编译
+# FMD可以检测, 但是我觉得在内存中缓存所有的方法和参数不合适
+
+映射缓存大小: 15
+
+工作区:
+    Minecraft:
+        type: roj.plugins.ci.minecraft.MinecraftWorkspace
+    Empty:
+        type: roj.plugins.ci.EmptyWorkspace
+
+编译器:
+    Javac:
+        type: roj.plugins.ci.JCompiler
+        options: [
+            '-Xlint',
+            '-Xlint:-deprecation',
+            '-Xlint:-serial',
+            '-Xmaxwarns', '999',
+            #'-g',
+            '-parameters'
+        ]
+
+        # 构建时加参数showErrorCode可以显示错误码
+        # 忽略这些错误码
+        ignoredDiagnostics: [
+            # 警告: Varargs 方法可能导致来自不可具体化 varargs 参数 'x' 的堆污染
+            'compiler.warn.varargs.unsafe.use.varargs.param',
+            # 强警告: 'x'是内部专用 API, 可能会在未来发行版中删除
+            'compiler.warn.sun.proprietary',
+            # 注: 某些输入文件使用或覆盖了已过时的 API。
+            'compiler.note.deprecated.plural',
+            # 注: 有关详细信息, 请使用 -Xlint:deprecation 重新编译。
+            'compiler.note.deprecated.recompile',
+            # 警告: 没有处理程序要使用以下任何注释
+            'compiler.warn.proc.annotations.without.processors', 
+            # 警告: 无法找到类型 '...' 的注释方法 '...'
+            'compiler.warn.annotation.method.not.found', 
+            'compiler.warn.annotation.method.not.found.reason', 
+            # ... 中的 ... 已过时, 且标记为待删除
+            'compiler.warn.has.been.deprecated.for.removal'
+        ]
+
+插件:
+    'roj.plugins.ci.plugin.MAP': 
+        # 这是FMD最自豪的一点之一
+        # 它可以解决这种情况: 父类的方法(a)被子类实现的接口(b)使用
+        # ( ForgeGradle不支持, 并且mcbbs有个'很大的项目'说类似的操作很难(实际上他们就是懒) )
+        # 当然, 它有着以下的限制...
+        #   1. a和b中相同名称和参数方法的srg名必须相同 (这个一般不会发生)
+        #   2. a和b中, 至多有一个是库或依赖
+        #   3. 不能解决所有问题，比如同时实现IInventory与IItemHandler
+        子类实现: true
+    #'roj.plugins.ci.minecraft.AT': {}
+    #'roj.plugins.ci.minecraft.MIXIN': ~
+    #'roj.plugins.ci.plugin.HOT_RELOAD': 12580
+    'roj.plugins.ci.plugin.ANNOTATION': ~
+    'roj.plugins.ci.plugin.AnnotationCache': ~
+    #'roj.plugins.ci.plugin.AutoModule': ~
+
